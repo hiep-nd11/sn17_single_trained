@@ -276,13 +276,27 @@ async def generate_model(
         # Calculate final metrics
         duration = time.time() - endpoint_start_time
         logger.info(f"[SUCCESS] Request completed in {duration:.2f}s")
+
+        buffer_size = len(buffer.getvalue())
+        buffer.seek(0)
+        logger.info(f"PLY file size: {buffer_size / 1024 / 1024:.2f} MB")
+
+        async def generate_chunks():
+            """Generate file chunks asynchronously"""
+            chunk_size = 1024 * 1024  # 1 MB per chunk
+            while True:
+                chunk = buffer.read(chunk_size)
+                if not chunk:
+                    break
+                yield chunk
         
         # Return PLY file
         return StreamingResponse(
-            buffer,
+            generate_chunks(),
             media_type="application/octet-stream",
             headers={
                 "Content-Disposition": f"attachment; filename=model_{int(time.time())}.ply",
+                "Content-Length": str(buffer_size),
                 "X-Processing-Time": f"{duration:.2f}s"
             }
         )
